@@ -1,372 +1,129 @@
-name: ImmortalWrt-Airoha-Fork
+#
+# XG-040G-MD (ubi) —— bản gọn: PPPoE + SmartDNS + AdBlock Fast
+# master-airoha 线，内核 6.18
+#
+# Target
+#
+CONFIG_TARGET_airoha=y
+CONFIG_TARGET_airoha_an7581=y
+# CONFIG_TARGET_airoha_an7581_DEVICE_nokia_xg-040g-md is not set
+CONFIG_TARGET_airoha_an7581_DEVICE_nokia_xg-040g-md-ubi=y
+CONFIG_ARCH_64BIT=y
+CONFIG_aarch64=y
+CONFIG_LINUX_6_18=y
 
-run-name: "${{ inputs.device }} · ${{ inputs.repo_branch || 'main-airoha-1.2.0' }} · ${{ inputs.dram_size }}"
+#
+# Airoha hardware
+#
+CONFIG_PACKAGE_kmod-phy-airoha-en8811h=y
+CONFIG_PACKAGE_kmod-i2c-an7581=y
+CONFIG_PACKAGE_airoha-en7581-npu-firmware=y
+CONFIG_PACKAGE_kmod-regulator-userspace-consumer=y
+CONFIG_PACKAGE_luci-app-airoha-npu=y     # NPU 硬件加速状态
+CONFIG_PACKAGE_luci-app-cpufreq=y
 
-on:
-  workflow_dispatch:
-    inputs:
-      repo_branch:
-        description: 'Source branch (Loong1996/immortalwrt)'
-        required: false
-        default: 'main-airoha-1.2.0'
-        type: string
-      device:
-        description: 'Device (all = build every device in parallel)'
-        required: true
-        default: 'all'
-        type: choice
-        options:
-          - all
-          - xg-040g-md
-          - xg-040g-mf
-          - xg-040g-tf
-          - zn504xg-d
-          - hg5382a
-      dram_size:
-        description: 'RAM cap (auto = U-Boot detects real RAM)'
-        required: true
-        default: 'auto'
-        type: choice
-        options:
-          - auto
-          - 512M
-          - 1G
-          - 2G
-      extra_packages:
-        description: 'Extra packages (space separated, prefix with - to remove). Default: clear the Services menu, keep only SmartDNS + AdBlock Fast'
-        required: false
-        default: '-luci-app-ddns -luci-i18n-ddns-zh-cn -luci-app-nlbwmon -luci-i18n-nlbwmon-zh-cn -luci-app-watchcat -luci-i18n-watchcat-zh-cn -luci-app-upnp -luci-i18n-upnp-zh-cn smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn adblock-fast luci-app-adblock-fast luci-i18n-adblock-fast-zh-cn'
-        type: string
-      release:
-        description: 'release = publish GitHub Release, artifact = upload Artifact only (kept 30 days)'
-        required: true
-        default: 'release'
-        type: choice
-        options:
-          - release
-          - artifact
+#
+# Base system
+#
+CONFIG_DEVEL=y
+CONFIG_DEFAULT_base-files=y
+CONFIG_DEFAULT_busybox=y
+CONFIG_DEFAULT_ca-bundle=y
+CONFIG_DEFAULT_logd=y
+CONFIG_DEFAULT_procd=y
+CONFIG_DEFAULT_uci=y
+CONFIG_DEFAULT_urandom-seed=y
+CONFIG_DEFAULT_urngd=y
+CONFIG_DEFAULT_netifd=y
+CONFIG_DEFAULT_mtd=y
+CONFIG_DEFAULT_fstools=y
+CONFIG_DEFAULT_block-mount=y
+CONFIG_DEFAULT_libc=y
+CONFIG_DEFAULT_libgcc=y
+CONFIG_PACKAGE_ca-certificates=y
+CONFIG_PACKAGE_procd-ujail=y
+CONFIG_PACKAGE_uclient-fetch=y
+CONFIG_PACKAGE_kmod-gpio-button-hotplug=y
+CONFIG_PACKAGE_kmod-leds-gpio=y
+CONFIG_PACKAGE_ubi-utils=y
+CONFIG_MTD_UBI=y
+CONFIG_UBIFS_FS=y
+CONFIG_PACKAGE_irqbalance=y              # 多核中断均衡
+CONFIG_PACKAGE_curl=y
+CONFIG_PACKAGE_wget-ssl=y
+CONFIG_PACKAGE_fwtool=y
+CONFIG_PACKAGE_autocore=y
+CONFIG_PACKAGE_conntrack=y
+CONFIG_PACKAGE_ethtool-full=y
 
-env:
-  DRAM_SIZE: ${{ github.event.inputs.dram_size }}
-  EXTRA_PACKAGES: ${{ github.event.inputs.extra_packages }}
-  REPO_URL: https://github.com/Loong1996/immortalwrt.git
-  REPO_BRANCH: ${{ github.event.inputs.repo_branch || 'main-airoha-1.2.0' }}
-  DEVICE_TARGET: airoha
-  DEVICE_SUBTARGET: an7581
-  CONFIG_FILE: config/xg-040g-md-master.config
-  CACHE_TOOLCHAIN: true
-  RELEASE_MODE: ${{ github.event.inputs.release || 'release' }}
-  TZ: Asia/Ho_Chi_Minh
+#
+# Network + PPPoE
+#
+# adblock-fast / smartdns 配合 dnsmasq-full（ipset/nftset）
+# CONFIG_PACKAGE_dnsmasq is not set
+CONFIG_PACKAGE_dnsmasq-full=y
+CONFIG_PACKAGE_dnsmasq_full_dnssec=y
+CONFIG_PACKAGE_dnsmasq_full_ipset=y
+CONFIG_PACKAGE_dnsmasq_full_nftset=y
+CONFIG_PACKAGE_ip-full=y
+CONFIG_IPV6=y
+CONFIG_DEFAULT_odhcp6c=y
+CONFIG_DEFAULT_odhcpd-ipv6only=y
+CONFIG_PACKAGE_ppp=y
+CONFIG_PACKAGE_ppp-mod-pppoe=y
+CONFIG_PACKAGE_nftables=y
+CONFIG_PACKAGE_firewall4=y
+CONFIG_PACKAGE_kmod-br-netfilter=y
+CONFIG_PACKAGE_kmod-nfnetlink=y
+CONFIG_PACKAGE_kmod-nft-core=y
+CONFIG_PACKAGE_kmod-nft-nat=y
+CONFIG_PACKAGE_kmod-nf-flow=y            # flow offloading，PPPoE 跑满带宽靠它
+CONFIG_PACKAGE_kmod-nft-offload=y
+CONFIG_PACKAGE_libustream-openssl=y
+# CONFIG_PACKAGE_libustream-mbedtls is not set
 
-jobs:
-  Build:
-    name: ${{ matrix.device }}
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        device: ${{ fromJSON(inputs.device != 'all' && format('["{0}"]', inputs.device) || '["xg-040g-md","xg-040g-mf","xg-040g-tf","zn504xg-d","hg5382a"]') }}
-    env:
-      DEVICE: ${{ matrix.device }}
-    # Needs: Settings -> Actions -> General -> Workflow permissions -> Read and write
-    permissions:
-      contents: write
+#
+# 包管理器：apk
+#
+CONFIG_PACKAGE_apk=y
+CONFIG_DEFAULT_apk-tools=y
+CONFIG_PACKAGE_apk-openssl=y
+# CONFIG_PACKAGE_apk-mbedtls is not set
+CONFIG_DEFAULT_openwrt-keyring=y
 
-    steps:
-    - name: Check Server Performance
-      run: |
-        echo "CPU: $(grep name /proc/cpuinfo | cut -f2 -d: | uniq -c)"
-        df -hT
+#
+# SSH
+#
+CONFIG_PACKAGE_dropbear=y
+CONFIG_PACKAGE_openssh-sftp-server=y
+CONFIG_DROPBEAR_SMALL_CODE=y
+CONFIG_DROPBEAR_ED25519=y
+CONFIG_DROPBEAR_CURVE25519=y
 
-    - name: Initialization Environment
-      env:
-        DEBIAN_FRONTEND: noninteractive
-      run: |
-        sudo bash -c 'bash <(curl -sL https://build-scripts.immortalwrt.org/init_build_environment.sh)'
-        sudo -E apt -yqq install dos2unix libfuse-dev
-        sudo -E apt -yqq autoremove --purge
-        sudo -E apt -yqq clean
-        sudo timedatectl set-timezone "$TZ"
+#
+# LuCI（英文界面 + 越南语翻译，没有的翻译会被 defconfig 自动忽略）
+#
+CONFIG_PACKAGE_luci=y
+CONFIG_PACKAGE_luci-base=y
+CONFIG_PACKAGE_luci-ssl=y
+CONFIG_PACKAGE_luci-lib-ipkg=y
+CONFIG_PACKAGE_luci-theme-argon=y
+CONFIG_PACKAGE_luci-app-argon-config=y
+CONFIG_PACKAGE_luci-theme-bootstrap=y
+CONFIG_PACKAGE_luci-app-package-manager=y
+CONFIG_LUCI_LANG_vi=y
+CONFIG_PACKAGE_luci-i18n-base-vi=y
+CONFIG_PACKAGE_luci-i18n-firewall-vi=y
+CONFIG_PACKAGE_luci-i18n-package-manager-vi=y
+CONFIG_PACKAGE_luci-i18n-smartdns-vi=y
+CONFIG_PACKAGE_luci-i18n-adblock-fast-vi=y
 
-    - name: Combine Disks
-      uses: easimon/maximize-build-space@fc881a613ad2a34aca9c9624518214ebc21dfc0c # v10
-      with:
-        swap-size-mb: 1024
-        temp-reserve-mb: 100
-        root-reserve-mb: 1024
-
-    - name: Checkout
-      uses: actions/checkout@v7
-
-    - name: Clone Source Code
-      run: |
-        df -hT $GITHUB_WORKSPACE
-        git clone "$REPO_URL" -b "$REPO_BRANCH" openwrt
-        cd openwrt
-        echo "OPENWRT_PATH=$PWD" >> $GITHUB_ENV
-        VERSION_INFO=$(git show -s --date=short --format="Author: %an<br/>Date: %cd<br/>Commit: %s<br/>hash: %H")
-        echo "VERSION_INFO=$VERSION_INFO" >> $GITHUB_ENV
-
-    - name: Patch DRAM Size
-      if: env.DRAM_SIZE != ''
-      run: |
-        cd $OPENWRT_PATH
-        case "$DEVICE" in
-          zn504xg-d) DTS_FILTER="zn504xg-d" ;;
-          hg5382a)   DTS_FILTER="hg5382a" ;;
-          *)         DTS_FILTER="xg-040g" ;;
-        esac
-        DTS=$(grep -rl "linux,usable-memory-range" target/linux/airoha/dts/ 2>/dev/null | grep -i "$DTS_FILTER" | head -n1)
-        [ -n "$DTS" ] || { echo "::error::No dts with usable-memory-range found"; exit 1; }
-        echo "Target file: $DTS"
-
-        case "$DRAM_SIZE" in
-          auto) MEM_SIZE=;            USABLE_SIZE=0x7fe00000 ;;
-          512M) MEM_SIZE=0x20000000;  USABLE_SIZE=0x1fe00000 ;;
-          1G)   MEM_SIZE=0x40000000;  USABLE_SIZE=0x3fe00000 ;;
-          2G)   MEM_SIZE=0x80000000;  USABLE_SIZE=0x7fe00000 ;;
-          *)    echo "::error::Unsupported DRAM_SIZE=$DRAM_SIZE"; exit 1 ;;
-        esac
-        python3 - "$DTS" "$MEM_SIZE" "$USABLE_SIZE" <<'PY'
-        import re, sys
-        path, mem, usable = sys.argv[1], sys.argv[2], sys.argv[3]
-        s = open(path, encoding="utf-8").read()
-        if mem:
-            s, n1 = re.subn(r"(reg\s*=\s*<0x0\s+0x80000000\s+0x0\s+)0x[0-9a-fA-F]+(\s*>\s*;)",
-                            lambda m: m.group(1) + mem + m.group(2), s)
-            if n1 != 1:
-                print("::error::memory replaced %d times (expected 1)" % n1)
-                sys.exit(1)
-        s, n2 = re.subn(r"(linux,usable-memory-range\s*=\s*<0x0\s+0x80200000\s+0x0\s+)0x[0-9a-fA-F]+(\s*>\s*;)",
-                        lambda m: m.group(1) + usable + m.group(2), s)
-        if n2 != 1:
-            print("::error::usable replaced %d times (expected 1)" % n2)
-            sys.exit(1)
-        open(path, "w", encoding="utf-8").write(s)
-        print("memory=%s usable=%s" % (mem or "(untouched, U-Boot fixup)", usable))
-        PY
-        grep -nE "usable-memory-range|0x80000000|0x80200000" "$DTS"
-
-    - name: Generate Variables
-      run: |
-        SOURCE_REPO="$(echo $REPO_URL | awk -F '/' '{print $(NF)}')"
-        case "$DEVICE" in
-          xg-040g-mf)
-            DEVICE_SUBTARGET=an7583; MODEL_TAG=XG-040G-MF
-            CONFIG_FILE=config/xg-040g-mf-master.config
-            DEVICE_SYMBOL=nokia_${DEVICE}-ubi ;;
-          xg-040g-md)
-            DEVICE_SUBTARGET=an7581; MODEL_TAG=XG-040G-MD
-            CONFIG_FILE=config/xg-040g-md-master.config
-            DEVICE_SYMBOL=nokia_${DEVICE}-ubi ;;
-          xg-040g-tf)
-            DEVICE_SUBTARGET=an7581; MODEL_TAG=XG-040G-TF
-            CONFIG_FILE=config/xg-040g-tf-master.config
-            DEVICE_SYMBOL=nokia_${DEVICE}-ubi ;;
-          zn504xg-d)
-            DEVICE_SUBTARGET=an7581; MODEL_TAG=ZN504XG-D
-            CONFIG_FILE=config/zn504xg-d-master.config
-            DEVICE_SYMBOL=znxt_${DEVICE}-ubi ;;
-          hg5382a)
-            DEVICE_SUBTARGET=an7581; MODEL_TAG=HG5382A
-            CONFIG_FILE=config/hg5382a-master.config
-            DEVICE_SYMBOL=fiberhome_${DEVICE}-ubi ;;
-          *) echo "::error::Unsupported device=$DEVICE"; exit 1 ;;
-        esac
-        FLAVOR=ubi
-        echo "CONFIG_FILE=$CONFIG_FILE" >> $GITHUB_ENV
-        echo "DEVICE_SYMBOL=$DEVICE_SYMBOL" >> $GITHUB_ENV
-        echo "FLAVOR=$FLAVOR" >> $GITHUB_ENV
-        echo "SOURCE_REPO=$SOURCE_REPO" >> $GITHUB_ENV
-        echo "DEVICE_SUBTARGET=$DEVICE_SUBTARGET" >> $GITHUB_ENV
-        echo "MODEL_TAG=$MODEL_TAG" >> $GITHUB_ENV
-        echo "RELEASE_TAG=${MODEL_TAG}-${FLAVOR}-$DRAM_SIZE-$(date +"%Y%m%d")-${{ github.run_number }}" >> $GITHUB_ENV
-        if [ "$RELEASE_MODE" = "release" ]; then
-          echo "PUBLISH_RELEASE=true" >> $GITHUB_ENV
-        else
-          echo "PUBLISH_RELEASE=false" >> $GITHUB_ENV
-        fi
-        echo "Config: $CONFIG_FILE   Device: $DEVICE_SYMBOL"
-
-    - name: Install Feeds
-      run: |
-        cd $OPENWRT_PATH
-        [ -f feeds.conf ] || cp feeds.conf.default feeds.conf
-        # Keep the repo's own packages/ feed (e.g. luci-app-airoha-npu) if it exists
-        if [ -d "$GITHUB_WORKSPACE/packages" ]; then
-          grep -q "^src-link loong " feeds.conf || \
-            echo "src-link loong $GITHUB_WORKSPACE/packages" >> feeds.conf
-        fi
-        ./scripts/feeds update -a
-        ./scripts/feeds install -a
-
-    - name: Load Custom Configuration
-      run: |
-        [ -e $CONFIG_FILE ] && cp $CONFIG_FILE $OPENWRT_PATH/.config
-        cd $OPENWRT_PATH
-        sed -i "/^CONFIG_TARGET_airoha_${DEVICE_SUBTARGET}_DEVICE_/d" .config
-        sed -i "/^# CONFIG_TARGET_airoha_${DEVICE_SUBTARGET}_DEVICE_/d" .config
-        sed -i "/^CONFIG_TARGET_airoha_${DEVICE_SUBTARGET}=y/a CONFIG_TARGET_airoha_${DEVICE_SUBTARGET}_DEVICE_${DEVICE_SYMBOL}=y" .config
-        grep -q "^CONFIG_TARGET_airoha_${DEVICE_SUBTARGET}_DEVICE_${DEVICE_SYMBOL}=y" .config \
-          || { echo "::error::Failed to set device symbol: $DEVICE_SYMBOL"; exit 1; }
-
-        # Extra packages:  pkg -> add,  -pkg -> remove
-        python3 - <<'PY'
-        import os, re, sys
-        raw = os.environ.get("EXTRA_PACKAGES") or ""
-        add, rm, bad = [], [], []
-        for t in re.split(r"[\s,]+", raw.strip()):
-            if not t:
-                continue
-            neg = t.startswith("-")
-            n = t[1:] if neg else t
-            if not re.match(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$", n):
-                bad.append(t)
-            elif neg:
-                rm.append(n)
-            else:
-                add.append(n)
-        if bad:
-            print("::error::Invalid package names: %s" % " ".join(bad))
-            sys.exit(1)
-        targets = set(add) | set(rm)
-        kept = []
-        for ln in open(".config", encoding="utf-8").read().splitlines():
-            m = re.match(r"^(?:# )?CONFIG_PACKAGE_(\S+?)(?:=[ymn]| is not set)\s*(?:#.*)?$", ln)
-            if m and m.group(1) in targets:
-                continue
-            kept.append(ln)
-        kept += ["CONFIG_PACKAGE_%s=y" % n for n in add]
-        kept += ["# CONFIG_PACKAGE_%s is not set" % n for n in rm]
-        open(".config", "w", encoding="utf-8").write("\n".join(kept) + "\n")
-        with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
-            f.write("EXTRA_ADD=%s\n" % " ".join(add))
-            f.write("EXTRA_RM=%s\n" % " ".join(rm))
-        with open(os.environ["RUNNER_TEMP"] + "/extra.sh", "w", encoding="utf-8") as f:
-            f.write('export EXTRA_ADD="%s"\n' % " ".join(add))
-            f.write('export EXTRA_RM="%s"\n' % " ".join(rm))
-        print("Add: %s" % (" ".join(add) or "(none)"))
-        print("Remove: %s" % (" ".join(rm) or "(none)"))
-        PY
-        . "$RUNNER_TEMP/extra.sh"
-
-        # adblock-fast works with dnsmasq-full (ipset/nftset) -> make sure it replaces plain dnsmasq
-        case " $EXTRA_ADD " in
-          *" adblock-fast "*)
-            sed -i -E '/^(# )?CONFIG_PACKAGE_dnsmasq(=| is not set)/d' .config
-            echo "# CONFIG_PACKAGE_dnsmasq is not set" >> .config
-            sed -i -E '/^(# )?CONFIG_PACKAGE_dnsmasq-full(=| is not set)/d' .config
-            echo "CONFIG_PACKAGE_dnsmasq-full=y" >> .config
-            ;;
-        esac
-
-        make defconfig
-        grep -q "^CONFIG_TARGET_airoha_${DEVICE_SUBTARGET}_DEVICE_${DEVICE_SYMBOL}=y" .config \
-          || { echo "::error::Device symbol lost after defconfig: $DEVICE_SYMBOL"; exit 1; }
-
-        # Verify extra packages really made it into the config
-        python3 - <<'PY'
-        import os, re, sys
-        cfg = open(".config", encoding="utf-8").read()
-        def state(n):
-            for v in ("y", "m"):
-                if re.search(r"^CONFIG_PACKAGE_%s=%s$" % (re.escape(n), v), cfg, re.M):
-                    return v
-            return "?"
-        fail = [n for n in os.environ.get("EXTRA_ADD", "").split() if state(n) not in ("y", "m")]
-        if fail:
-            print("::error::These packages were dropped by defconfig (typo or not in this branch/feed):")
-            for n in fail:
-                print("::error::  %s" % n)
-            sys.exit(1)
-        PY
-        {
-          echo 'EXTRA_NOTE<<EXTRANOTEEOF'
-          [ -n "$EXTRA_ADD" ] && echo "- Added: \`$EXTRA_ADD\`"
-          [ -n "$EXTRA_RM" ] && echo "- Removed: \`$EXTRA_RM\`"
-          [ -z "$EXTRA_ADD$EXTRA_RM" ] && echo "- No extra packages"
-          echo EXTRANOTEEOF
-        } >> $GITHUB_ENV
-
-    - name: Toolchain Cache Key
-      if: env.CACHE_TOOLCHAIN == 'true'
-      run: |
-        cd $OPENWRT_PATH
-        RE='^CONFIG_(TARGET_BOARD|TARGET_ARCH_PACKAGES|TARGET_OPTIMIZATION|TARGET_SUFFIX|ARCH|CPU_TYPE|LINUX_[0-9_]+=|GCC_|BINUTILS_|LIBC=|USE_(MUSL|GLIBC|MOLD|LLVM_BUILD|SPARSE)|EXTERNAL_TOOLCHAIN|TOOLCHAINOPTS|EXTRA_OPTIMIZATION|SOFT_FLOAT|CCACHE|BUILD_ALL_HOST_TOOLS|SDK|TARGET_INITRAMFS_COMPRESSION_|EFI_IMAGES|DWARVES|USES_MINOR)'
-        LINES=$(grep -E "$RE" .config | sort)
-        ARCHPKG=$(sed -n 's/^CONFIG_TARGET_ARCH_PACKAGES="\(.*\)"$/\1/p' .config)
-        [ -n "$ARCHPKG" ] || { echo "::error::No CONFIG_TARGET_ARCH_PACKAGES in .config"; exit 1; }
-        KEY="$ARCHPKG-$(printf '%s\n' "$LINES" | sha256sum | cut -c1-12)"
-        echo "Toolchain cache key: $KEY"
-        echo "TOOLCHAIN_KEY=$KEY" >> $GITHUB_ENV
-
-    - name: Cache Toolchain
-      if: env.CACHE_TOOLCHAIN == 'true'
-      uses: HiGarfield/cachewrtbuild@3c396d6d42253c392a1c7c2ca996869c3d5b5853 # main 2026-05-02
-      with:
-        ccache: false
-        mixkey: ${{ env.SOURCE_REPO }}-${{ env.TOOLCHAIN_KEY }}
-        prefix: ${{ env.OPENWRT_PATH }}
-
-    - name: Download DL Package
-      run: |
-        cd $OPENWRT_PATH
-        make download -j8
-        find dl -size -1024c -exec ls -l {} \;
-        find dl -size -1024c -exec rm -f {} \;
-
-    - name: Compile Firmware
-      id: compile
-      run: |
-        cd $OPENWRT_PATH
-        echo -e "$(nproc) thread compile"
-        make -j$(nproc) || make -j1 V=s
-        echo "status=success" >> $GITHUB_OUTPUT
-        echo "DATE=$(date +"%Y-%m-%d %H:%M:%S")" >> $GITHUB_ENV
-
-    - name: Organize Files
-      if: steps.compile.outputs.status == 'success'
-      run: |
-        cd $OPENWRT_PATH/bin/targets/*/*
-        cat sha256sums
-        echo "VERSION_KERNEL=$(find -type f -name "*.manifest" -exec grep -oP '^kernel - \K.*?(?=~|-\d+-)' {} \;)" >> $GITHUB_ENV
-        cp $OPENWRT_PATH/.config build.config
-        mkdir -p packages
-        mv -f $OPENWRT_PATH/bin/packages/*/*/*.apk packages 2>/dev/null || true
-        tar -zcf Packages.tar.gz packages
-        rm -rf packages feeds.buildinfo version.buildinfo
-        echo "FIRMWARE_PATH=$PWD" >> $GITHUB_ENV
-
-    - name: Check Space Usage
-      if: (!cancelled())
-      run: df -hT
-
-    - name: Upload Firmware To Artifact
-      if: steps.compile.outputs.status == 'success' && env.PUBLISH_RELEASE != 'true'
-      uses: actions/upload-artifact@v7
-      with:
-        name: ${{ env.RELEASE_TAG }}
-        path: ${{ env.FIRMWARE_PATH }}
-        retention-days: 30
-
-    - name: Upload Firmware To Release
-      if: steps.compile.outputs.status == 'success' && env.PUBLISH_RELEASE == 'true'
-      uses: ncipollo/release-action@v1
-      with:
-        name: ${{ env.RELEASE_TAG }}
-        tag: ${{ env.RELEASE_TAG }}
-        token: ${{ secrets.GITHUB_TOKEN }}
-        artifacts: ${{ env.FIRMWARE_PATH }}/*
-        body: |
-          **OpenWrt firmware for ${{ env.MODEL_TAG }}** (RAM: ${{ env.DRAM_SIZE }} · ${{ env.FLAVOR }})
-          - Device symbol: `${{ env.DEVICE_SYMBOL }}`
-          - Source: ${{ env.REPO_URL }} (branch `${{ env.REPO_BRANCH }}`)
-          - Kernel: ${{ env.VERSION_KERNEL }}
-          - Default IP: 192.168.1.1 · Default password: none
-          - Last source commit: ${{ env.VERSION_INFO }}
-          - **This replaces the bootloader**: `preloader.bin` and `bl31-uboot.fip` must be flashed via USB-TTL the first time.
-
-          ### Extra packages
-          ${{ env.EXTRA_NOTE }}
-
-          Note: SmartDNS and dnsmasq both listen on port 53 by default. Set SmartDNS to a different port (e.g. 6053) and use it as an upstream for dnsmasq, or move dnsmasq's port.
+#
+# Services 菜单 ─ 只有 SmartDNS 与 AdBlock Fast
+#
+# SmartDNS 与 dnsmasq 都默认监听 53：刷机后把 SmartDNS 改到 6053，
+# dnsmasq 的上游指向 127.0.0.1#6053（或在 SmartDNS 里勾「重定向 53」）
+CONFIG_PACKAGE_smartdns=y
+CONFIG_PACKAGE_luci-app-smartdns=y
+CONFIG_PACKAGE_adblock-fast=y
+CONFIG_PACKAGE_luci-app-adblock-fast=y

@@ -9,17 +9,16 @@ config smartdns
 	option bind_device '1'
 	option dualstack_ip_selection '1'
 	option serve_expired '1'
-	option serve_expired_ttl '86400'
 	option cache_persist '1'
 	option resolve_local_hostnames '1'
 	option force_https_soa '1'
 	option seconddns_tcp_server '1'
 	option server_name 'Smartdns'
 	option port '6053'
-	option speed_check_mode 'tcp:443,ping'
+	option speed_check_mode 'ping,tcp:80,tcp:443'
 	option response_mode 'fastest-ip'
 	option bind_device_name 'br-lan'
-	option cache_size '16384'
+	option cache_size '4096'
 	list conf_files '/var/run/adblock-fast/smartdns.domainset.conf'
 	option prefetch_domain '1'
 
@@ -34,22 +33,15 @@ config ip-rule
 
 config server
 	option enabled '1'
-	option name 'cloudflare-public-doh'
-	option ip 'https://cloudflare-dns.com/dns-query'
-	option type 'https'
-
-config server
-	option enabled '1'
 	option name 'google-doh'
 	option ip 'https://dns.google/dns-query'
 	option type 'https'
 
 config server
 	option enabled '1'
-	option name 'boot-cloudflare'
-	option ip '1.1.1.1'
-	option port '53'
-	option addition_arg '-bootstrap-dns'
+	option name 'quad9-doh'
+	option ip 'https://dns10.quad9.net/dns-query'
+	option type 'https'
 
 config server
 	option enabled '1'
@@ -57,3 +49,11 @@ config server
 	option ip '8.8.8.8'
 	option port '53'
 	option addition_arg '-bootstrap-dns'
+
+config server
+	option enabled '1'
+	option name 'boot-quad9'
+	option ip '9.9.9.11'
+	option port '53'
+	option addition_arg '-bootstrap-dns'
+

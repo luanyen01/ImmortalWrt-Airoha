@@ -10,10 +10,10 @@ config system
 	option conloglevel '8'
 
 config timeserver 'ntp'
-	list server 'time.apple.com'
-	list server 'time1.google.com'
+	list server 'vn.pool.ntp.org'
 	list server 'time.cloudflare.com'
-	list server 'pool.ntp.org'
+	list server 'time1.google.com'
+	list server 'time.apple.com'
 
 config led 'led_lan1'
 	option name 'lan1'

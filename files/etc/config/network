@@ -6,6 +6,7 @@ config interface 'loopback'
 
 config globals 'globals'
 	option packet_steering '1'
+	option ula_prefix 'fd24:7a43:bd9::/48'
 
 config device
 	option name 'br-lan'
@@ -25,4 +26,7 @@ config interface 'lan'
 config interface 'PPPoE'
 	option proto 'pppoe'
 	option device 'lan1'
+	option ipv6 'auto'
+	option mtu '1500'
+	option keepalive '5 5'
 	option norelease '1'

@@ -24,6 +24,7 @@ config zone
 	option masq '1'
 	option mtu_fix '1'
 	list network 'PPPoE'
+	list network 'PPPoE_6'
 
 config forwarding
 	option src 'lan'

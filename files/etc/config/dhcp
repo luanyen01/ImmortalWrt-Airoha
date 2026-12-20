@@ -23,6 +23,7 @@ config dnsmasq
 	option filter_a '0'
 	list server '127.0.0.1#6053'
 	option noresolv '1'
+	list notinterface 'pppoe-PPPoE'
 
 config dhcp 'lan'
 	option interface 'lan'
